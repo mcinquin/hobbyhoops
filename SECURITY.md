@@ -25,7 +25,8 @@ Every authenticated user can access `/admin` and write APIs. This model fits a p
 
 ## Sessions and authentication
 
-- Session cookie: `httpOnly`, `Secure` (production / HTTPS proxy), `SameSite=strict`.
+- Session cookie: `httpOnly`, `Secure` (production / HTTPS proxy), `SameSite=lax` so sessions survive top-level navigations from other sites (links, bookmarks); cross-site mutations are blocked by the `Origin` / `Sec-Fetch-Site` checks below.
+- Logout is `POST /api/auth/logout` only (cross-site guarded); `GET` returns 405.
 - A new login revokes other sessions for the same user.
 - `POST /api/auth/login` and `POST /api/auth/bootstrap`: CSRF protection (`Origin` / `Sec-Fetch-Site`).
 - All API mutations require `Origin` or `Sec-Fetch-Site` (`requireFetchMetadata`).
