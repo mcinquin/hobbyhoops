@@ -1,3 +1,9 @@
+## [2.16.3](https://github.com/mcinquin/hobbyhoops/compare/v2.16.2...v2.16.3) (2026-12-14)
+
+### Bug Fixes
+
+* **auth:** drop GET logout and document the lax session cookie ([fef6149](https://github.com/mcinquin/hobbyhoops/commit/fef61495b49051fd7a7d2ebf3a903a4d8a833b41))
+
 ## [2.16.2](https://github.com/mcinquin/hobbyhoops/compare/v2.16.1...v2.16.2) (2026-12-14)
 
 ### Bug Fixes
