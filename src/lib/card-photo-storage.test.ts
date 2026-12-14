@@ -80,6 +80,44 @@ describe("card-photo-storage", () => {
     expect(svg).toEqual({ ok: false, code: "svg_rejected" });
   });
 
+  it("rejects bytes that match no image signature, whatever the declared type", async () => {
+    for (const declaredMime of ["image/jpeg", "image/png", "image/webp", null]) {
+      const saved = await saveCardPhoto({
+        cardId: "card-0002",
+        side: "front",
+        buffer: Buffer.from("<!doctype html><script>alert(1)</script>"),
+        declaredMime,
+      });
+      expect(saved, String(declaredMime)).toEqual({ ok: false, code: "unsupported_type" });
+    }
+    expect(fs.existsSync(path.join(getCardPhotosRoot(), "card-0002"))).toBe(false);
+  });
+
+  it("stores an image under the type of its bytes, not the declared one", async () => {
+    const saved = await saveCardPhoto({
+      cardId: "card-0002",
+      side: "front",
+      buffer: tinyPng(),
+      declaredMime: "image/jpeg",
+    });
+    expect(saved).toMatchObject({ ok: true, url: "/api/card-photos/card-0002/front.png" });
+  });
+
+  it("rejects recognised images that cannot be stored as-is", async () => {
+    const heic = Buffer.concat([
+      Buffer.from([0x00, 0x00, 0x00, 0x18]),
+      Buffer.from("ftypheic", "ascii"),
+      Buffer.alloc(16),
+    ]);
+    const saved = await saveCardPhoto({
+      cardId: "card-0002",
+      side: "back",
+      buffer: heic,
+      declaredMime: "image/png",
+    });
+    expect(saved).toEqual({ ok: false, code: "convert_failed" });
+  });
+
   it("deletes the card photo directory", async () => {
     const saved = await saveCardPhoto({
       cardId: "card-0003",

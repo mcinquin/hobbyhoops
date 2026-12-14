@@ -4,7 +4,6 @@ import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
 import {
-  ACCEPTED_IMAGE_MIME_TYPES,
   CARD_PHOTO_MAX_BYTES,
   STOREABLE_CARD_PHOTO_MIME,
   contentTypeForCardPhotoFilename,
@@ -145,17 +144,11 @@ function normalizeDeclaredMime(mime: string): string {
   return base;
 }
 
-function resolveStoreableMime(
-  sniffed: string | null,
-  declared: string | null
-): StoreableCardPhotoMime | null {
-  if (sniffed && sniffed in STOREABLE_CARD_PHOTO_MIME) {
-    return sniffed as StoreableCardPhotoMime;
-  }
-  if (declared && declared in STOREABLE_CARD_PHOTO_MIME) {
-    return declared as StoreableCardPhotoMime;
-  }
-  return null;
+/** Storeable type of a sniffed image; the client-declared type is never trusted. */
+function resolveStoreableMime(sniffed: string): StoreableCardPhotoMime | null {
+  return sniffed in STOREABLE_CARD_PHOTO_MIME
+    ? (sniffed as StoreableCardPhotoMime)
+    : null;
 }
 
 type SaveCardPhotoResult =
@@ -206,20 +199,13 @@ export async function saveCardPhoto(options: {
     return { ok: false, code: "svg_rejected" };
   }
 
-  const mime = sniffed ?? declared;
-  const knownList = ACCEPTED_IMAGE_MIME_TYPES as readonly string[];
-  const looksLikeImage =
-    (mime != null && knownList.includes(mime)) ||
-    (declared != null &&
-      declared.startsWith("image/") &&
-      declared !== "image/svg+xml") ||
-    sniffed != null;
-
-  if (!looksLikeImage) {
+  // The bytes decide: a payload matching no known image signature is rejected even
+  // when the client declares an image type.
+  if (sniffed == null) {
     return { ok: false, code: "unsupported_type" };
   }
 
-  const storeable = resolveStoreableMime(sniffed, declared);
+  const storeable = resolveStoreableMime(sniffed);
   if (!storeable) {
     // Formats that would need a converter (HEIC, AVIF, TIFF, …) — no sharp on Atom.
     return { ok: false, code: "convert_failed" };
