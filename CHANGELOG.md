@@ -1,3 +1,9 @@
+## [2.16.4](https://github.com/mcinquin/hobbyhoops/compare/v2.16.3...v2.16.4) (2026-12-14)
+
+### Bug Fixes
+
+* **photos:** decide a card photo's type from its bytes only ([f40c54d](https://github.com/mcinquin/hobbyhoops/commit/f40c54d9890fbf09f3f749db1d79c47d455755a2))
+
 ## [2.16.3](https://github.com/mcinquin/hobbyhoops/compare/v2.16.2...v2.16.3) (2026-12-14)
 
 ### Bug Fixes
