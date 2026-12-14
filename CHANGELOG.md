@@ -1,3 +1,15 @@
+## [2.16.2](https://github.com/mcinquin/hobbyhoops/compare/v2.16.1...v2.16.2) (2026-12-14)
+
+### Bug Fixes
+
+* **security:** apply CSP to the login page served at / ([af28f67](https://github.com/mcinquin/hobbyhoops/commit/af28f679125388e40d76941faf5b20d9e1b61f0d))
+
+## [2.16.1](https://github.com/mcinquin/hobbyhoops/compare/v2.16.0...v2.16.1) (2026-12-14)
+
+### Dependencies
+
+* **deps:** bump the next group across 1 directory with 2 updates ([1b46a68](https://github.com/mcinquin/hobbyhoops/commit/1b46a68afd058e4f76f77499b608efb141591936))
+
 # [2.16.0](https://github.com/mcinquin/hobbyhoops/compare/v2.15.1...v2.16.0) (2026-12-11)
 
 ### Dependencies
