@@ -40,3 +40,29 @@ describe("proxy: public sale pages", () => {
     }
   });
 });
+
+describe("proxy: login page", () => {
+  const previousSecret = process.env.AUTH_SECRET;
+
+  beforeAll(() => {
+    process.env.AUTH_SECRET = "x".repeat(48);
+  });
+
+  afterAll(() => {
+    process.env.AUTH_SECRET = previousSecret;
+  });
+
+  it("serves the login rewrite of / with a nonce-based CSP", () => {
+    const response = visit("/");
+    expect(response.headers.get("x-middleware-rewrite")).toContain("/login");
+
+    const csp = response.headers.get("content-security-policy");
+    expect(csp).toContain("script-src 'self' 'nonce-");
+    expect(csp).toContain("frame-ancestors 'none'");
+
+    // The nonce reaches the rendered page through the request headers.
+    const nonce = response.headers.get("x-middleware-request-x-nonce");
+    expect(nonce).toBeTruthy();
+    expect(csp).toContain(`'nonce-${nonce}'`);
+  });
+});

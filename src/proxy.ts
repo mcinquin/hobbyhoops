@@ -71,6 +71,20 @@ function nextWithCsp(request: NextRequest): NextResponse {
   return response;
 }
 
+/** Rewrites to `url` with the same CSP nonce handling as `nextWithCsp`. */
+function rewriteWithCsp(request: NextRequest, url: URL): NextResponse {
+  const nonce = createNonce();
+  const csp = buildContentSecurityPolicy(nonce);
+  const requestHeaders = new Headers(request.headers);
+  applyCspRequestHeaders(requestHeaders, nonce, csp);
+
+  const response = NextResponse.rewrite(url, {
+    request: { headers: requestHeaders },
+  });
+  applyCspResponseHeaders(response, csp);
+  return response;
+}
+
 function withSessionRefresh(
   request: NextRequest,
   response: NextResponse,
@@ -134,7 +148,7 @@ export function proxy(request: NextRequest) {
     if (!authenticated) {
       const loginUrl = copySearchParams(request.nextUrl, request.nextUrl.clone());
       loginUrl.pathname = "/login";
-      return NextResponse.rewrite(loginUrl);
+      return rewriteWithCsp(request, loginUrl);
     }
     return withSessionRefresh(request, nextWithCsp(request), sessionToken);
   }
