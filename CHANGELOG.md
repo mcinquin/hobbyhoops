@@ -1,3 +1,15 @@
+## [2.16.5](https://github.com/mcinquin/hobbyhoops/compare/v2.16.4...v2.16.5) (2026-12-18)
+
+### Bug Fixes
+
+* **docker:** bump node image to 26.15.1 for CVE-2026-143945 ([116e01e](https://github.com/mcinquin/hobbyhoops/commit/116e01eaf07e1b4a8979d1b5db2bbfe4009d99f1))
+
+### Dependencies
+
+* **deps-dev:** bump @types/react ([1ecc47a](https://github.com/mcinquin/hobbyhoops/commit/1ecc47a60a4a8467854cb5f63e396324124655ab))
+* **deps-dev:** bump semver ([5448b9d](https://github.com/mcinquin/hobbyhoops/commit/5448b9d31bc295ca6a4a6e391121b2877d87694d))
+* **deps-dev:** bump the dev-tools group across 1 directory with 6 updates ([5ae8d0d](https://github.com/mcinquin/hobbyhoops/commit/5ae8d0db08366c3df60dcfc7c6cb9347fc6ca3ce))
+
 ## [2.16.4](https://github.com/mcinquin/hobbyhoops/compare/v2.16.3...v2.16.4) (2026-12-14)
 
 ### Bug Fixes
