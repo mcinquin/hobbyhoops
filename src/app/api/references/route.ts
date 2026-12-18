@@ -8,25 +8,35 @@ import {
   addTeam,
   addVariation,
   addYear,
+  removeBrand,
+  removePlayer,
+  removeSet,
+  removeTeam,
+  removeVariation,
   uniqueBrandSetEntries,
-  uniqueSetVariationEntries,
+  uniqueBrandSetVariationEntries,
   uniqueStrings,
   uniqueYears,
 } from "@/lib/reference-mutations";
 import {
-  formatZodError,
   referencePatchSchema,
   type ReferencePatchBody,
 } from "@/lib/reference-schema";
-import { getRequestTranslator } from "@/i18n/request";
 import type { Translator } from "@/i18n/translator";
-import { rejectCrossSiteMutation } from "@/lib/request-guard";
+import { auditReferencePatch } from "@/lib/audit-log";
+import { guardMutation, parseBody } from "@/lib/api-mutation";
+
+const REFERENCES_WRITE_LIMIT = { scope: "references:write", limit: 30 };
 
 export async function GET(request: NextRequest) {
   const gate = requireAuth(request);
   if (gate instanceof NextResponse) return gate;
   const refs = getReferences();
-  return NextResponse.json(refs);
+  return NextResponse.json(refs, {
+    headers: {
+      "Cache-Control": "private, max-age=60",
+    },
+  });
 }
 
 async function applyReferencePatch(body: ReferencePatchBody) {
@@ -59,16 +69,16 @@ async function applyReferencePatch(body: ReferencePatchBody) {
     }
     case "addVariation":
       return mutateReferences((state) => {
-        addVariation(state, body.set, body.variation);
+        addVariation(state, body.brand, body.set, body.variation);
       });
     case "addVariations": {
-      const entries = uniqueSetVariationEntries(body.entries);
+      const entries = uniqueBrandSetVariationEntries(body.entries);
       if (entries.length === 0) {
         return null;
       }
       return mutateReferences((state) => {
         for (const entry of entries) {
-          addVariation(state, entry.set, entry.variation);
+          addVariation(state, entry.brand, entry.set, entry.variation);
         }
       });
     }
@@ -111,6 +121,26 @@ async function applyReferencePatch(body: ReferencePatchBody) {
         for (const year of years) addYear(state, year);
       });
     }
+    case "removePlayer":
+      return mutateReferences((state) => {
+        removePlayer(state, body.player);
+      });
+    case "removeTeam":
+      return mutateReferences((state) => {
+        removeTeam(state, body.team);
+      });
+    case "removeBrand":
+      return mutateReferences((state) => {
+        removeBrand(state, body.brand);
+      });
+    case "removeSet":
+      return mutateReferences((state) => {
+        removeSet(state, body.brand, body.set);
+      });
+    case "removeVariation":
+      return mutateReferences((state) => {
+        removeVariation(state, body.brand, body.set, body.variation);
+      });
     default:
       return null;
   }
@@ -139,26 +169,12 @@ function emptyBatchError(
 }
 
 export async function PATCH(request: NextRequest) {
-  const gate = requireAuth(request);
-  if (gate instanceof NextResponse) return gate;
-  const crossSite = rejectCrossSiteMutation(request);
-  if (crossSite) return crossSite;
-  const t = getRequestTranslator(request);
+  const guard = guardMutation(request, REFERENCES_WRITE_LIMIT);
+  if (guard instanceof NextResponse) return guard;
+  const { session, t } = guard;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: t("errors.invalidJson") }, { status: 400 });
-  }
-
-  const parsed = referencePatchSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: formatZodError(parsed.error, t) },
-      { status: 400 }
-    );
-  }
+  const parsed = await parseBody(request, referencePatchSchema, t);
+  if (!parsed.ok) return parsed.response;
 
   const refs = await applyReferencePatch(parsed.data);
   if (!refs) {
@@ -167,6 +183,8 @@ export async function PATCH(request: NextRequest) {
       { status: 400 }
     );
   }
+
+  auditReferencePatch(session.username, parsed.data);
 
   return NextResponse.json(refs);
 }

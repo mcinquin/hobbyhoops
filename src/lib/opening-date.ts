@@ -1,31 +1,47 @@
+import {
+  formatIsoDateForInput,
+  formatIsoDateLabel,
+  formatTodayIsoDate,
+  isValidCalendarDate,
+  ISO_DATE_REGEX,
+  parseDateInputToIso,
+  parseIsoDate,
+  type DateLocale,
+} from "./locale-date";
+
 export const OPENING_DATE_REGEX = /^(\d{2})\/(\d{2})\/(\d{4})$/;
-const ISO_DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function pad2(value: number): string {
   return String(value).padStart(2, "0");
-}
-
-function isValidCalendarDate(day: number, month: number, year: number): boolean {
-  const date = new Date(year, month - 1, day);
-  return (
-    date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day
-  );
 }
 
 function toFrenchDate(day: number, month: number, year: number): string {
   return `${pad2(day)}/${pad2(month)}/${year}`;
 }
 
-export function formatOpeningDateFrFromDate(date: Date): string {
-  return toFrenchDate(date.getDate(), date.getMonth() + 1, date.getFullYear());
+function openingDateToIso(value: string): string | null {
+  const match = value.match(OPENING_DATE_REGEX);
+  if (!match) return null;
+  const iso = `${match[3]}-${match[2]}-${match[1]}`;
+  return parseIsoDate(iso) ? iso : null;
 }
 
+function isoToOpeningDate(iso: string): string | null {
+  const match = iso.match(ISO_DATE_REGEX);
+  if (!match) return null;
+  const year = Number.parseInt(match[1], 10);
+  const month = Number.parseInt(match[2], 10);
+  const day = Number.parseInt(match[3], 10);
+  if (!isValidCalendarDate(day, month, year)) return null;
+  return toFrenchDate(day, month, year);
+}
+
+/** Today's date in the stored opening date format (`DD/MM/YYYY`). */
 export function formatTodayOpeningDateFr(): string {
-  return formatOpeningDateFrFromDate(new Date());
+  return isoToOpeningDate(formatTodayIsoDate())!;
 }
 
+/** Normalises an opening date to the stored format, or null when empty or invalid. */
 export function normalizeOpeningDate(
   value: string | null | undefined
 ): string | null {
@@ -42,19 +58,16 @@ export function normalizeOpeningDate(
     return toFrenchDate(day, month, year);
   }
 
-  const iso = trimmed.match(ISO_DATE_REGEX);
-  if (iso) {
-    const year = Number.parseInt(iso[1], 10);
-    const month = Number.parseInt(iso[2], 10);
-    const day = Number.parseInt(iso[3], 10);
-    if (!isValidCalendarDate(day, month, year)) return null;
-    return toFrenchDate(day, month, year);
-  }
+  const iso = parseDateInputToIso(trimmed, "fr");
+  if (iso) return isoToOpeningDate(iso);
 
   return null;
 }
 
-export function openingDateTimestamp(value: string | null | undefined): number | null {
+/** Entier YYYYMMDD pour tri SQL (colonne opening_date_sort). */
+export function openingDateSortValue(
+  value: string | null | undefined
+): number | null {
   const normalized = normalizeOpeningDate(value);
   if (!normalized) return null;
   const match = normalized.match(OPENING_DATE_REGEX);
@@ -62,21 +75,39 @@ export function openingDateTimestamp(value: string | null | undefined): number |
   const day = Number.parseInt(match[1], 10);
   const month = Number.parseInt(match[2], 10);
   const year = Number.parseInt(match[3], 10);
-  return new Date(year, month - 1, day).getTime();
+  return year * 10000 + month * 100 + day;
 }
 
-export function compareOpeningDates(
-  left: string | null | undefined,
-  right: string | null | undefined
-): number {
-  const leftTs = openingDateTimestamp(left);
-  const rightTs = openingDateTimestamp(right);
-  if (leftTs == null && rightTs == null) return 0;
-  if (leftTs == null) return 1;
-  if (rightTs == null) return -1;
-  return leftTs - rightTs;
+/** Localised display label for an opening date (`—` when missing). */
+export function formatOpeningDateLabel(
+  value: string | null | undefined,
+  locale: DateLocale = "fr"
+): string {
+  const normalized = normalizeOpeningDate(value);
+  if (!normalized) return "—";
+  const iso = openingDateToIso(normalized);
+  if (!iso) return "—";
+  return formatIsoDateLabel(iso, locale);
 }
 
-export function formatOpeningDateLabel(value: string | null | undefined): string {
-  return normalizeOpeningDate(value) ?? "—";
+/** Opening date formatted for a localised date text input (empty when missing). */
+export function formatOpeningDateForInput(
+  value: string | null | undefined,
+  locale: DateLocale = "fr"
+): string {
+  const normalized = normalizeOpeningDate(value);
+  if (!normalized) return "";
+  const iso = openingDateToIso(normalized);
+  if (!iso) return "";
+  return formatIsoDateForInput(iso, locale);
+}
+
+/** Parses a localised date input to the stored opening date format, or null when invalid. */
+export function parseOpeningDateInput(
+  value: string | null | undefined,
+  locale: DateLocale = "fr"
+): string | null {
+  const iso = parseDateInputToIso(value, locale);
+  if (!iso) return null;
+  return isoToOpeningDate(iso);
 }

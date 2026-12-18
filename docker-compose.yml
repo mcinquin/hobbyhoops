@@ -1,24 +1,63 @@
+# Production — image GHCR, reverse proxy Apache en amont (hors Compose).
+# Déploiement : cp .env.example .env, renseigner AUTH_SECRET, puis :
+#   export HOBBYHOOPS_VERSION=2.16.5   # tag publié sur GHCR
+#   docker compose pull && docker compose up -d
+#
+# Au démarrage, l'entrypoint vérifie AUTH_SECRET et que data/ est writable (UID 1111).
+# Échec = exit 1 → boucle de restart (unless-stopped). Les migrations SQLite
+# s'exécutent ensuite au premier accès DB (healthcheck / requête).
+#
+# Dev local (build) : docker compose -f docker-compose.dev.yml up --build
+
 services:
   app:
-    build: .
+    image: ghcr.io/mcinquin/hobbyhoops:${HOBBYHOOPS_VERSION:-2.16.5}
+    pull_policy: always
+    container_name: hobbyhoops
+    entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
+    command: ["node", "server.js"]
     user: "1111:1111"
+    init: true
+    read_only: true
     security_opt:
       - no-new-privileges:true
-    # Port accessible uniquement en local (pas depuis le réseau extérieur)
+    cap_drop:
+      - ALL
+    pids_limit: 256
+    stop_grace_period: "30s"
+    # Pas de mem_limit / cpus : Next.js + SQLite ont besoin de marge ; un plafond
+    # bas (ex. 768m, 1 CPU) provoque lenteur, swap et GC agressif.
+    # Écoute uniquement en local ; Apache proxy vers 127.0.0.1:3000
     ports:
       - "127.0.0.1:3000:3000"
     env_file:
       - path: .env
-        required: false
+        required: true
     environment:
-      # Clé de signature des sessions (min. 16 caractères, obligatoire en production).
-      # Générer une valeur forte : openssl rand -hex 32
-      AUTH_SECRET: ${AUTH_SECRET}
-      # Cookie de session en HTTPS (true/false). Par défaut : true en production ou si X-Forwarded-Proto=https.
-      # COOKIE_SECURE: "true"
-      # Faire confiance à X-Forwarded-For / X-Real-IP uniquement derrière un reverse proxy qui les réécrit.
-      TRUST_PROXY: ${TRUST_PROXY:-false}
+      NODE_ENV: production
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required — openssl rand -hex 32}
+      # true si Apache réécrit X-Forwarded-For / X-Forwarded-Proto (recommandé)
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
     volumes:
-      # Persistance SQLite + JSON (fichiers vides créés au premier démarrage si absents).
       - ./data:/app/data
+    tmpfs:
+      - /tmp:size=256M,mode=1777
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     restart: unless-stopped

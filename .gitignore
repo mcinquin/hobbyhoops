@@ -11,8 +11,8 @@ build/
 .env.*
 !.env.example
 
-# Local runtime data
-data/
+# Local runtime data (SQLite, etc.)
+/data/
 
 # Tooling
 tsconfig.tsbuildinfo
@@ -29,7 +29,13 @@ Thumbs.db
 
 # Test / coverage
 coverage/
+# Playwright: per-run data, traces, report
+/e2e/.tmp/
 
 # Misc
 *.pem
 *.key
+
+# Scripts locaux (credentials dev, backup, non versionnés)
+scripts/reset-user-dev.mjs
+scripts/backup-db.sh

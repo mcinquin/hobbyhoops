@@ -3,23 +3,56 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
+    # @types/node suit les majors de Node.js (24, 26, 28…).
+    # Tant que le runtime est verrouillé sur Node 26, on n'accepte que les patch/minor 26.x.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       next:
+        applies-to: version-updates
         patterns:
           - next
           - eslint-config-next
       dev-tools:
+        applies-to: version-updates
         dependency-type: development
+        patterns:
+          - "*"
+      security:
+        applies-to: security-updates
         patterns:
           - "*"
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
+    # ci(deps) au lieu de build(deps) : les actions n'entrent pas dans l'image
+    # Docker, donc pas de release (cf. release.config.cjs).
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: docker
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
+    # Ignorer les mises à jour majeures de node : on décide manuellement
+    # quand passer à la prochaine version LTS (paires : 26 → 28 → 30…).
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"

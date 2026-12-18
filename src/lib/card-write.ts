@@ -1,6 +1,11 @@
-import { normalizeCardSerialFields } from "@/lib/card-serial";
+import {
+  isLikelyCorruptedSerialNumber,
+  normalizeCardSerialFields,
+} from "@/lib/card-serial";
+import { DEFAULT_CURRENCY, normalizeCurrency, parseAmountToCents } from "@/lib/money";
+import { parseDateInputToIso } from "@/lib/locale-date";
 import { normalizeOpeningDate } from "@/lib/opening-date";
-import { REFERENCE_YEAR_REGEX } from "@/lib/reference-mutations";
+import { normalizeVariationLabel } from "@/lib/variation-label";
 import type { Card } from "@/lib/types";
 
 function asTrimmedString(value: unknown): string {
@@ -12,7 +17,7 @@ function asNullableString(value: unknown): string | null {
   return trimmed ? trimmed : null;
 }
 
-export function joinGrading(company: string, note: string): string {
+function joinGrading(company: string, note: string): string {
   if (company === "Ungraded") {
     return "Ungraded";
   }
@@ -26,6 +31,7 @@ export function joinGrading(company: string, note: string): string {
   return `${company}, ${trimmed}`;
 }
 
+/** Splits a stored grading label back into company and grade. */
 export function splitGrading(grading: string | undefined): {
   company: string;
   note: string;
@@ -46,6 +52,17 @@ export function splitGrading(grading: string | undefined): {
   return { company: company || "Ungraded", note };
 }
 
+/**
+ * Amount in cents from untrusted input: numbers are kept as-is (Zod rejects
+ * non-integers / NaN), strings are parsed as amounts (`12,50`), anything else is null.
+ */
+function asAmountCents(value: unknown): number | null {
+  if (typeof value === "number") return value;
+  if (typeof value === "string") return parseAmountToCents(value);
+  return null;
+}
+
+/** Normalises untrusted card input (trimmed strings, booleans, numbers) before Zod validation. */
 export function prepareCardWriteInput(input: unknown): Record<string, unknown> {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     return {};
@@ -58,7 +75,7 @@ export function prepareCardWriteInput(input: unknown): Record<string, unknown> {
     year: asNullableString(raw.year),
     brand: asTrimmedString(raw.brand),
     set: asTrimmedString(raw.set),
-    variation: asTrimmedString(raw.variation),
+    variation: normalizeVariationLabel(asTrimmedString(raw.variation)),
     autograph: Boolean(raw.autograph),
     memorabilia: Boolean(raw.memorabilia),
     serialNumber: asNullableString(raw.serialNumber),
@@ -75,9 +92,14 @@ export function prepareCardWriteInput(input: unknown): Record<string, unknown> {
     openingDate: normalizeOpeningDate(asNullableString(raw.openingDate)),
     protection: asTrimmedString(raw.protection),
     storage: asTrimmedString(raw.storage),
-    photo: asNullableString(raw.photo),
+    photoFront: asNullableString(raw.photoFront),
+    photoBack: asNullableString(raw.photoBack),
     tradable: Boolean(raw.tradable),
     rookie: Boolean(raw.rookie),
+    wnba: Boolean(raw.wnba),
+    notes: asTrimmedString(raw.notes),
+    ...prepareCardAmounts(raw),
+    ...prepareAskingPrice(raw),
   };
 
   const id = asTrimmedString(raw.id);
@@ -88,14 +110,67 @@ export function prepareCardWriteInput(input: unknown): Record<string, unknown> {
   return prepared;
 }
 
+/** Sale date from untrusted input: ISO kept, `DD/MM/YYYY` converted, anything else left for Zod. */
+function asSaleDate(value: unknown): string | null {
+  const text = asNullableString(value);
+  if (text === null) return null;
+  return parseDateInputToIso(text, "fr") ?? text;
+}
+
+type CardAmounts = Pick<
+  Card,
+  | "purchasePriceCents"
+  | "purchaseCurrency"
+  | "investment"
+  | "purchaseFeesCents"
+  | "soldAt"
+  | "salePriceCents"
+  | "saleFeesCents"
+>;
+
+/**
+ * Money fields of a card. All amounts share one currency (EUR by default), dropped when
+ * the card has no amount. The sale is only kept on an investment card.
+ */
+function prepareCardAmounts(raw: Record<string, unknown>): CardAmounts {
+  const investment = Boolean(raw.investment);
+  const amounts = {
+    purchasePriceCents: asAmountCents(raw.purchasePriceCents),
+    purchaseFeesCents: asAmountCents(raw.purchaseFeesCents),
+    salePriceCents: investment ? asAmountCents(raw.salePriceCents) : null,
+    saleFeesCents: investment ? asAmountCents(raw.saleFeesCents) : null,
+  };
+  const hasAmount = Object.values(amounts).some((value) => value != null);
+  const currency =
+    typeof raw.purchaseCurrency === "string" ? normalizeCurrency(raw.purchaseCurrency) : null;
+  return {
+    ...amounts,
+    purchaseCurrency: hasAmount ? (currency ?? DEFAULT_CURRENCY) : null,
+    investment,
+    soldAt: investment ? asSaleDate(raw.soldAt) : null,
+  };
+}
+
+/**
+ * Asking price and its own currency (independent of the purchase currency): no currency
+ * without a price, EUR by default with one.
+ */
+function prepareAskingPrice(
+  raw: Record<string, unknown>
+): Pick<Card, "askingPriceCents" | "askingCurrency"> {
+  const askingPriceCents = asAmountCents(raw.askingPriceCents);
+  if (askingPriceCents == null) return { askingPriceCents: null, askingCurrency: null };
+  const currency =
+    typeof raw.askingCurrency === "string" ? normalizeCurrency(raw.askingCurrency) : null;
+  return { askingPriceCents, askingCurrency: currency ?? DEFAULT_CURRENCY };
+}
+
+/** Builds the API payload from the card form state. */
 export function buildCardWritePayload(
   form: Partial<Card>,
   gradingNote: string
 ): Record<string, unknown> {
   const variation = asTrimmedString(form.variation);
-  const isRookie =
-    variation.toUpperCase().startsWith("RC ") ||
-    variation.toUpperCase() === "RC";
 
   return prepareCardWriteInput(
     normalizeCardSerialFields({
@@ -115,24 +190,36 @@ export function buildCardWritePayload(
       openingDate: normalizeOpeningDate(asNullableString(form.openingDate)),
       protection: asTrimmedString(form.protection),
       storage: asTrimmedString(form.storage),
-      photo: asNullableString(form.photo),
+      photoFront: asNullableString(form.photoFront),
+      photoBack: asNullableString(form.photoBack),
       tradable: Boolean(form.tradable),
-      rookie: isRookie,
+      rookie: Boolean(form.rookie),
+      wnba: Boolean(form.wnba),
+      notes: asTrimmedString(form.notes),
+      purchasePriceCents: form.purchasePriceCents ?? null,
+      purchaseCurrency: asNullableString(form.purchaseCurrency),
+      investment: Boolean(form.investment),
+      purchaseFeesCents: form.purchaseFeesCents ?? null,
+      soldAt: asNullableString(form.soldAt),
+      salePriceCents: form.salePriceCents ?? null,
+      saleFeesCents: form.saleFeesCents ?? null,
+      askingPriceCents: form.askingPriceCents ?? null,
+      askingCurrency: asNullableString(form.askingCurrency),
     })
   );
 }
 
-export function validateCardWritePayload(payload: Record<string, unknown>): string | null {
-  if (!asTrimmedString(payload.player)) {
-    return "errors.playerRequired";
-  }
-  const year = asNullableString(payload.year);
-  if (year && !REFERENCE_YEAR_REGEX.test(year)) {
-    return "errors.yearInvalid";
-  }
-  const openingDate = asNullableString(payload.openingDate);
-  if (openingDate && !normalizeOpeningDate(openingDate)) {
-    return "errors.openingDateInvalid";
+/**
+ * Checks the serial number as typed in the form, before `buildCardWritePayload`
+ * normalises it (which would silently drop a value mangled by a spreadsheet,
+ * e.g. `12/99` turned into a date serial such as `45658`).
+ *
+ * @returns an i18n error key, or null when valid.
+ */
+export function validateCardSerialInput(value: string | null | undefined): string | null {
+  const serial = asTrimmedString(value);
+  if (serial && isLikelyCorruptedSerialNumber(serial)) {
+    return "errors.invalidSerialFormat";
   }
   return null;
 }

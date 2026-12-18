@@ -1,8 +1,14 @@
-const [major, minor] = process.versions.node.split(".").map(Number);
+#!/usr/bin/env node
+import { getLogger } from "./lib/logger.mjs";
 
-if (major !== 24) {
-  console.error(
-    `Node.js ${process.versions.node} n'est pas supporté pour HobbyHoops. Utilisez Node.js 24.`
-  );
+const log = getLogger("check-node");
+const [major] = process.versions.node.split(".").map(Number);
+
+if (major !== 26) {
+  log.error({
+    msg: "Node.js non supporté pour HobbyHoops",
+    nodeVersion: process.versions.node,
+    requiredMajor: 26,
+  });
   process.exit(1);
 }

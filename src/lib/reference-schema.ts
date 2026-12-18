@@ -13,6 +13,7 @@ const brandSetEntrySchema = z
 
 const setVariationEntrySchema = z
   .object({
+    brand: label,
     set: label,
     variation: label,
   })
@@ -57,6 +58,7 @@ export const referencePatchSchema = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("addVariation"),
+      brand: label,
       set: label,
       variation: label,
     })
@@ -101,6 +103,39 @@ export const referencePatchSchema = z.discriminatedUnion("action", [
     .object({
       action: z.literal("addYears"),
       years: yearsArray,
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("removePlayer"),
+      player: label,
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("removeTeam"),
+      team: label,
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("removeBrand"),
+      brand: label,
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("removeSet"),
+      brand: label,
+      set: label,
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("removeVariation"),
+      brand: label,
+      set: label,
+      variation: label,
     })
     .strict(),
 ]);

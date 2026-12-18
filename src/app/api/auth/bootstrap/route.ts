@@ -8,16 +8,37 @@ import {
   SESSION_MAX_AGE_SEC,
 } from "@/lib/auth-session";
 import { bootstrapSchema, validateNewPassword } from "@/lib/auth-validation";
+import {
+  isBootstrapConfigured,
+  isBootstrapTokenRequired,
+  isBootstrapTokenValid,
+} from "@/lib/bootstrap-token";
 import { hashPassword } from "@/lib/password";
-import { bootstrapFirstUser, type UserRecord } from "@/lib/users-store";
+import { parseJsonBody } from "@/lib/parse-json-body";
+import { bootstrapFirstUser, countUsers, type UserRecord } from "@/lib/users-store";
 import { authMisconfiguredResponse } from "@/lib/auth-config";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { rejectCrossSiteMutation } from "@/lib/request-guard";
+import { auditLog } from "@/lib/audit-log";
 
 export async function POST(request: NextRequest) {
   const misconfigured = authMisconfiguredResponse(request);
   if (misconfigured) return misconfigured;
 
+  const crossSite = rejectCrossSiteMutation(request, {
+    requireFetchMetadata: true,
+  });
+  if (crossSite) return crossSite;
+
   const t = getRequestTranslator(request);
+
+  if (countUsers() > 0) {
+    return NextResponse.json(
+      { error: t("errors.bootstrapUnavailable") },
+      { status: 403 }
+    );
+  }
+
   const ip = getClientIp(request);
   const limit = checkRateLimit(`bootstrap:${ip}`, {
     limit: 5,
@@ -33,14 +54,24 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: t("errors.invalidRequest") }, { status: 400 });
+  if (isBootstrapTokenRequired() && !isBootstrapConfigured()) {
+    return NextResponse.json(
+      { error: t("errors.authMisconfigured") },
+      { status: 503 }
+    );
   }
 
-  const parsed = bootstrapSchema.safeParse(body);
+  if (isBootstrapTokenRequired() && !isBootstrapTokenValid(request)) {
+    return NextResponse.json(
+      { error: t("errors.bootstrapUnavailable") },
+      { status: 403 }
+    );
+  }
+
+  const parsedBody = await parseJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const parsed = bootstrapSchema.safeParse(parsedBody.data);
   if (!parsed.success) {
     return NextResponse.json(
       { error: t("errors.bootstrapUsernameInvalid") },
@@ -66,12 +97,13 @@ export async function POST(request: NextRequest) {
   const created = await bootstrapFirstUser(newUser);
   if (created === "exists") {
     return NextResponse.json(
-      { error: t("errors.bootstrapExists") },
+      { error: t("errors.bootstrapUnavailable") },
       { status: 403 }
     );
   }
 
-  const token = await createSessionToken(newUser.id, newUser.username);
+  const token = await createSessionToken(newUser.id, newUser.username, request);
+  auditLog("auth.bootstrap", { user: newUser.username, ip });
   const res = NextResponse.json({ ok: true, username: newUser.username });
   res.cookies.set(
     SESSION_COOKIE_NAME,

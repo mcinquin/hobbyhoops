@@ -1,6 +1,11 @@
 import { createHash } from "crypto";
 import { getDb } from "./db";
+import { getLogger } from "./logger";
 import { runInTransaction } from "./sqlite";
+
+const rateLimitLogger = getLogger("rate-limit");
+
+let warnedDirectRateLimit = false;
 
 type RateLimitRow = {
   count: number;
@@ -23,6 +28,7 @@ function pruneExpiredRateLimits(now: number): void {
   getDb().prepare("DELETE FROM rate_limits WHERE reset_at <= ?").run(now);
 }
 
+/** Client IP; proxy headers are only trusted when `TRUST_PROXY` is enabled. */
 export function getClientIp(request: Request): string {
   if (trustProxyHeaders()) {
     const forwarded = request.headers.get("x-forwarded-for");
@@ -35,11 +41,26 @@ export function getClientIp(request: Request): string {
     }
   }
 
-  // Next.js n'expose pas toujours l'IP socket. Par défaut, ne pas faire
-  // confiance aux en-têtes proxy spoofables.
+  const nextIp = (request as Request & { ip?: string }).ip?.trim();
+  if (nextIp) {
+    return nextIp;
+  }
+
+  if (
+    process.env.NODE_ENV === "production" &&
+    !trustProxyHeaders() &&
+    !warnedDirectRateLimit
+  ) {
+    warnedDirectRateLimit = true;
+    rateLimitLogger.warn({
+      msg: "TRUST_PROXY=false en production : les limites de débit partagent une clé unique. Activez TRUST_PROXY derrière un reverse proxy qui réécrit X-Forwarded-For.",
+    });
+  }
+
   return "direct";
 }
 
+/** Counts a hit for `key` in a fixed window stored in SQLite; `allowed` is false past `limit`. */
 export function checkRateLimit(
   key: string,
   {
@@ -83,6 +104,7 @@ export function checkRateLimit(
   return result;
 }
 
+/** Reads the state of a rate limit without counting a hit. */
 export function peekRateLimit(
   key: string,
   {
@@ -111,6 +133,7 @@ export function peekRateLimit(
   return { allowed: true, retryAfterSec: 0 };
 }
 
+/** Clears the counter for `key` (e.g. after a successful login). */
 export function resetRateLimit(key: string): void {
   getDb().prepare("DELETE FROM rate_limits WHERE key = ?").run(storageKey(key));
 }
