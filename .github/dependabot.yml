@@ -46,6 +46,14 @@ updates:
     directory: /
     schedule:
       interval: daily
+    # GitHub applique par défaut un cooldown de 3 jours aux mises à jour de
+    # version. node:26-alpine est republié souvent (correctifs de sécurité
+    # compris) : on l'en exempte pour ne pas retarder ses digests, et on garde
+    # le délai pour les autres images.
+    cooldown:
+      default-days: 3
+      exclude:
+        - "node"
     # Ignorer les mises à jour majeures de node : on décide manuellement
     # quand passer à la prochaine version LTS (paires : 26 → 28 → 30…).
     ignore:
