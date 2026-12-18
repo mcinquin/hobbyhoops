@@ -15,7 +15,7 @@ RUN --mount=type=cache,target=/root/.npm \
   && rm -rf node_modules/sharp node_modules/@img
 
 # ── Étape 2 : build ───────────────────────────────────────────────────────────
-FROM node:26-alpine@sha256:e71ac5e964b9201072425d59d2e876359efa25dc96bb1768cb73295728d6e4ea AS builder
+FROM deps AS builder
 
 ENV NEXT_TELEMETRY_DISABLED=1
 
