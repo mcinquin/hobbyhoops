@@ -1,3 +1,9 @@
+## [2.16.6](https://github.com/mcinquin/hobbyhoops/compare/v2.16.5...v2.16.6) (2026-12-19)
+
+### Dependencies
+
+* **deps:** bump the next group across 1 directory with 2 updates ([f5680e0](https://github.com/mcinquin/hobbyhoops/commit/f5680e080e47b9e7d5b9f278e433fa0ee5752324))
+
 ## [2.16.5](https://github.com/mcinquin/hobbyhoops/compare/v2.16.4...v2.16.5) (2026-12-18)
 
 ### Bug Fixes
