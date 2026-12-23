@@ -1,3 +1,15 @@
+## [2.16.7](https://github.com/mcinquin/hobbyhoops/compare/v2.16.6...v2.16.7) (2026-12-23)
+
+### Bug Fixes
+
+* **deps:** bump es-toolkit to 1.54.0 (GHSA-mc5p-3gj7-h877) ([e073d39](https://github.com/mcinquin/hobbyhoops/commit/e073d3944295218ecc8cc521b7c7d4d28e00bc49))
+
+### Dependencies
+
+* **deps-dev:** bump the dev-tools group with 2 updates ([e4f4a56](https://github.com/mcinquin/hobbyhoops/commit/e4f4a5626c8608498f0b4bf778ee42f8dedb97ce))
+* **deps-dev:** bump the dev-tools group with 2 updates ([987135b](https://github.com/mcinquin/hobbyhoops/commit/987135baec6cb1958aee0e45551b371353a68a0c))
+* **deps:** bump actions/create-github-app-token from 3.4.0 to 3.5.0 ([a5c9e8f](https://github.com/mcinquin/hobbyhoops/commit/a5c9e8faa2d33db94f395b1614c7ddbc4a0f49ce))
+
 ## [2.16.6](https://github.com/mcinquin/hobbyhoops/compare/v2.16.5...v2.16.6) (2026-12-19)
 
 ### Dependencies
