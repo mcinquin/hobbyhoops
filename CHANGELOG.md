@@ -1,3 +1,9 @@
+## [2.17.1](https://github.com/mcinquin/hobbyhoops/compare/v2.17.0...v2.17.1) (2026-12-24)
+
+### Dependencies
+
+* **deps:** bump tw-animate-css from 1.4.0 to 1.5.0 ([b1ba532](https://github.com/mcinquin/hobbyhoops/commit/b1ba5321fbdba462f7a63d5b3bf3edf870b83221))
+
 # [2.17.0](https://github.com/mcinquin/hobbyhoops/compare/v2.16.7...v2.17.0) (2026-12-24)
 
 ### Dependencies
