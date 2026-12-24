@@ -9,6 +9,7 @@ const otherBrand = `Dash Other ${token}`;
 const sharedSet = `Shared ${token}`;
 const soloSet = `Solo ${token}`;
 const wnbaBrand = `Dash League ${token}`;
+const team = `Dash Team ${token}`;
 // A season no other test uses.
 const year = "1986-87";
 
@@ -31,6 +32,9 @@ test.beforeAll(async ({ playwright }) => {
     { player: `Dash W1 ${token}`, brand: wnbaBrand, wnba: true, openingDate: "10/03/2024" },
     { player: `Dash W2 ${token}`, brand: wnbaBrand, wnba: true, openingDate: "10/05/2023" },
     { player: `Dash N1 ${token}`, brand: wnbaBrand, wnba: false, openingDate: "10/03/2024" },
+    { player: `Dash Star ${token}`, team },
+    { player: `Dash Star ${token}`, team },
+    { player: `Dash Bench ${token}`, team },
   ]);
   await api.dispose();
 });
@@ -172,4 +176,13 @@ test("dashboard scope: league and period filter the widgets and drill-downs (#31
   await expectCollection(page, { brand: wnbaBrand, tag: "wnba", period: "2024" }, 1);
   await expect(page.locator("table tbody")).toContainText(`Dash W1 ${token}`);
   await expect(page.getByText(t("cards.activePeriod", { value: "2024" }))).toBeVisible();
+});
+
+test("cards by team drills down to the team (#305)", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText(t("dashboard.byTeam"))).toBeVisible();
+
+  await chartBar(page, team, 3).click();
+  await expectCollection(page, { team }, 3);
+  await expect(page.locator("table tbody")).toContainText(`Dash Star ${token}`);
 });

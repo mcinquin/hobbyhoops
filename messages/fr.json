@@ -108,6 +108,7 @@
     "byBrand": "Cartes par marque",
     "bySet": "Cartes par set",
     "byYear": "Cartes par année",
+    "byTeam": "Cartes par équipe",
     "byLeague": "Répartition NBA / WNBA",
     "topPlayers": "Top 10 joueurs",
     "acquisitionTimeline": "Ajouts à la collection par mois",
@@ -212,6 +213,16 @@
       },
       "periodHint": "Les colis en route ne sont pas filtrés.",
       "reset": "Réinitialiser"
+    },
+    "teams": {
+      "others": "Autres",
+      "othersHint": "{count} autres équipes",
+      "topPlayer": "Joueur le plus collectionné : {player} ({count})",
+      "league": {
+        "nba": "NBA",
+        "wnba": "WNBA",
+        "mixed": "NBA et WNBA"
+      }
     }
   },
   "collection": {

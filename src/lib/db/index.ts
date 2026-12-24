@@ -31,6 +31,8 @@ export {
   readCardCountsByBrand,
   readCardCountsByYear,
   readCardCountsBySet,
+  readCardCountsByTeam,
+  readTopPlayerByTeam,
   readAcquisitionTimeline,
   readPrintRunCounts,
   readOpeningYears,
