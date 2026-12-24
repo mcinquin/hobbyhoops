@@ -85,6 +85,8 @@ import {
   readSpendingGroups,
   readCardCountsByBrand,
   readCardCountsBySet,
+  readCardCountsByTeam,
+  readTopPlayerByTeam,
   readCardCountsByYear,
   readCardsByIds,
   readDuplicateGroupRows,
@@ -122,6 +124,7 @@ import {
   referenceBrandSets,
   buildSetChartData,
   buildPrintRunTierData,
+  buildTeamChartData,
 } from "./dashboard-chart-data";
 import {
   CARD_CSV_MAX_ROWS,
@@ -220,6 +223,10 @@ export function getDashboardChartData(
   const yearCounts = readCardCountsByYear(cardScope);
   const setCounts = readCardCountsBySet(cardScope);
   const playerCounts = readTopPlayerCounts(10, cardScope);
+  const teamData = buildTeamChartData(
+    readCardCountsByTeam(cardScope),
+    readTopPlayerByTeam(cardScope)
+  );
 
   const brandData = chartDataWithCards(
     buildChartCountData(references.brands, brandCounts)
@@ -254,6 +261,7 @@ export function getDashboardChartData(
     playerData: playerCounts,
     acquisitionData,
     leagueData,
+    teamData,
   };
 }
 
