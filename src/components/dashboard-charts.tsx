@@ -7,6 +7,7 @@ import type { KeyboardEvent } from "react";
 import { useMemo, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "@/i18n/client";
+import { TeamChart } from "@/components/team-chart";
 import {
   BarChart,
   Bar,
@@ -99,7 +100,7 @@ function subscribeMobile(cb: () => void) {
 const getMobileSnapshot = () => window.matchMedia(MOBILE_MQ).matches;
 const getMobileServerSnapshot = () => false;
 
-/** Dashboard charts (brands, years, sets, top players, acquisitions). */
+/** Dashboard charts (brands, years, teams, sets, top players, acquisitions). */
 export function DashboardCharts({ chartData, scope }: DashboardChartsProps) {
   const t = useTranslations();
   const router = useRouter();
@@ -282,6 +283,15 @@ export function DashboardCharts({ chartData, scope }: DashboardChartsProps) {
           </BarChart>
         </ResponsiveContainer>
       </div>
+
+      {chartData.teamData.length > 0 ? (
+        <div className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-6 lg:col-span-2">
+          <h3 className="mb-4 text-sm font-medium text-muted-foreground">
+            {t("dashboard.byTeam")}
+          </h3>
+          <TeamChart rows={chartData.teamData} scope={scope} isMobile={isMobile} />
+        </div>
+      ) : null}
 
       <div className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-6 lg:col-span-2">
         <div className="mb-4 flex items-baseline justify-between gap-2">

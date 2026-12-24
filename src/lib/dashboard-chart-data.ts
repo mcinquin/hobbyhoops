@@ -150,3 +150,73 @@ export function printRunTierLabel(row: { min: number; max: number | null }): str
   if (row.max === null) return `> /${row.min - 1}`;
   return `≤ /${row.max}`;
 }
+
+/** Raw card count of one team, with how many of its cards are WNBA. */
+export type TeamCountRow = { team: string; count: number; wnba: number };
+
+/** Most collected player of one team. */
+export type TeamTopPlayerRow = { team: string; player: string; count: number };
+
+/** League of a team's cards: all NBA, all WNBA, or both (inconsistent data). */
+export type TeamLeague = "nba" | "wnba" | "mixed";
+
+/** Bar of the team chart: one team, or the "Others" bucket of every team past the top N. */
+export type TeamChartRow =
+  | {
+      kind: "team";
+      name: string;
+      count: number;
+      league: TeamLeague;
+      topPlayer: { name: string; count: number } | null;
+    }
+  | { kind: "others"; count: number; teamCount: number };
+
+/** Teams shown before the "Others" bucket. */
+export const TEAM_CHART_LIMIT = 10;
+
+function teamLeague(row: TeamCountRow): TeamLeague {
+  if (row.wnba === 0) return "nba";
+  if (row.wnba === row.count) return "wnba";
+  return "mixed";
+}
+
+/**
+ * Team chart data: the `limit` teams with the most cards (ties: alphabetical), then one
+ * "Others" bar summing the rest. No "Others" bar for a single remaining team: it is shown.
+ */
+export function buildTeamChartData(
+  counts: readonly TeamCountRow[],
+  topPlayers: readonly TeamTopPlayerRow[],
+  limit = TEAM_CHART_LIMIT
+): TeamChartRow[] {
+  const topByTeam = new Map(topPlayers.map((row) => [row.team, row]));
+  const sorted = counts
+    .filter((row) => row.count > 0 && row.team.trim())
+    .sort((a, b) => b.count - a.count || a.team.localeCompare(b.team));
+  const shown = sorted.length <= limit + 1 ? sorted : sorted.slice(0, limit);
+  const rest = sorted.slice(shown.length);
+
+  const rows: TeamChartRow[] = shown.map((row) => {
+    const top = topByTeam.get(row.team);
+    return {
+      kind: "team",
+      name: row.team,
+      count: row.count,
+      league: teamLeague(row),
+      topPlayer: top ? { name: top.player, count: top.count } : null,
+    };
+  });
+  if (rest.length > 0) {
+    rows.push({
+      kind: "others",
+      count: rest.reduce((sum, row) => sum + row.count, 0),
+      teamCount: rest.length,
+    });
+  }
+  return rows;
+}
+
+/** Collection URL filtered on a team (the collection's existing `team` filter). */
+export function teamCollectionHref(team: string): string {
+  return `/collection?${new URLSearchParams({ team }).toString()}`;
+}
