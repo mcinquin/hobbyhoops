@@ -1,3 +1,14 @@
+# [2.17.0](https://github.com/mcinquin/hobbyhoops/compare/v2.16.7...v2.17.0) (2026-12-24)
+
+### Dependencies
+
+* **deps-dev:** bump lint-staged ([fd75eec](https://github.com/mcinquin/hobbyhoops/commit/fd75eece2cb955f1dbbb6c476a3edb11a4c00f96))
+* **deps:** bump the next group across 1 directory with 2 updates ([438a1e0](https://github.com/mcinquin/hobbyhoops/commit/438a1e0b9d5fec81174e01b5a161a11b09c9a2d4))
+
+### Features
+
+* **dashboard:** cards by team chart with drill-down ([673df1b](https://github.com/mcinquin/hobbyhoops/commit/673df1b6a571b20d7d7dbfb33b78aea2252bba1b))
+
 ## [2.16.7](https://github.com/mcinquin/hobbyhoops/compare/v2.16.6...v2.16.7) (2026-12-23)
 
 ### Bug Fixes
