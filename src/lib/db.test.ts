@@ -20,7 +20,9 @@ import {
   readInvestmentCards,
   readInvestmentValuations,
   readDuplicateGroupRows,
+  readCardCountsByTeam,
   readPrintRunCounts,
+  readTopPlayerByTeam,
   readRarestCards,
   readRecentCards,
   readSpecialSerialCounts,
@@ -45,7 +47,7 @@ import {
   buildCollectionWhereClause,
   parseCollectionSearchParams,
 } from "@/lib/collection-query";
-import { buildPrintRunTierData } from "@/lib/dashboard-chart-data";
+import { buildPrintRunTierData, teamCollectionHref } from "@/lib/dashboard-chart-data";
 import { COLLECTION_HITS, hitCollectionHref } from "@/lib/collection-hits";
 import { exportCardsCsv, importCardsCsv } from "@/lib/data";
 import { resetDatabaseCacheForTests } from "@/lib/test/db-test-helper";
@@ -237,6 +239,61 @@ describe("card CRUD", () => {
       const { whereSql, params } = buildCollectionWhereClause(query);
       expect(countCards(whereSql, params), hit.id).toBe(counts[hit.id]);
     }
+  });
+
+  it("counts cards by team like GROUP BY team, matching the team drill-down", () => {
+    const cards: Partial<Card>[] = [
+      { team: "Spurs", player: "Victor Wembanyama" },
+      { team: "Spurs", player: "Victor Wembanyama" },
+      { team: "Spurs", player: "Tim Duncan" },
+      { team: "Hawks", player: "Trae Young" },
+      { team: "Fever", player: "Caitlin Clark", wnba: true },
+      { team: "", player: "No Team" },
+    ];
+    cards.forEach((patch, i) =>
+      insertCard(sampleCard({ id: `card-${String(i + 1).padStart(4, "0")}`, ...patch }))
+    );
+
+    const grouped = getDb()
+      .prepare("SELECT team, COUNT(*) as count FROM cards WHERE team != '' GROUP BY team")
+      .all() as { team: string; count: number }[];
+    expect(
+      readCardCountsByTeam()
+        .map(({ team, count }) => ({ team, count }))
+        .sort((a, b) => a.team.localeCompare(b.team))
+    ).toEqual(grouped.sort((a, b) => a.team.localeCompare(b.team)));
+
+    expect(readTopPlayerByTeam().find((row) => row.team === "Spurs")).toEqual({
+      team: "Spurs",
+      player: "Victor Wembanyama",
+      count: 2,
+    });
+
+    const charts = getDashboardChartData(createEmptyReferences(), "en");
+    const base = parseCollectionSearchParams(new URLSearchParams());
+    for (const row of charts.teamData) {
+      if (row.kind !== "team") continue;
+      const query = parseCollectionSearchParams(
+        new URL(teamCollectionHref(row.name), "http://x").searchParams
+      );
+      const { whereSql, params } = buildCollectionWhereClause({ ...base, team: query.team });
+      expect(countCards(whereSql, params), row.name).toBe(row.count);
+    }
+
+    // The league scope keeps only WNBA teams.
+    const wnba = getDashboardChartData(createEmptyReferences(), "en", {
+      league: "wnba",
+      period: "",
+    });
+    expect(wnba.teamData).toEqual([
+      {
+        kind: "team",
+        name: "Fever",
+        count: 1,
+        league: "wnba",
+        topPlayer: { name: "Caitlin Clark", count: 1 },
+      },
+    ]);
   });
 
   it("computes rarity stats that match the collection drill-down", () => {

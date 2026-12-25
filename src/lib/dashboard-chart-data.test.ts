@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildTeamChartData,
+  teamCollectionHref,
   buildPrintRunTierData,
   buildSetChartData,
   PRINT_RUN_TIERS,
@@ -127,5 +129,69 @@ describe("print-run drill-down", () => {
       "≤ /199",
       "> /199",
     ]);
+  });
+});
+
+describe("buildTeamChartData", () => {
+  const counts = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ team: `Team ${String(i).padStart(2, "0")}`, count: 100 - i, wnba: 0 }));
+
+  it("keeps the top teams and sums the rest into one Others bar", () => {
+    const rows = buildTeamChartData(counts(14), [], 10);
+    expect(rows).toHaveLength(11);
+    expect(rows.slice(0, 10).every((row) => row.kind === "team")).toBe(true);
+    expect(rows[10]).toEqual({ kind: "others", count: 90 + 89 + 88 + 87, teamCount: 4 });
+    const total = rows.reduce((sum, row) => sum + row.count, 0);
+    expect(total).toBe(counts(14).reduce((sum, row) => sum + row.count, 0));
+  });
+
+  it("shows a single remaining team instead of an Others bar", () => {
+    const rows = buildTeamChartData(counts(11), [], 10);
+    expect(rows).toHaveLength(11);
+    expect(rows.some((row) => row.kind === "others")).toBe(false);
+  });
+
+  it("sorts by count then name, and drops empty teams", () => {
+    const rows = buildTeamChartData(
+      [
+        { team: "Spurs", count: 3, wnba: 0 },
+        { team: "Fever", count: 5, wnba: 5 },
+        { team: "Hawks", count: 3, wnba: 0 },
+        { team: "  ", count: 9, wnba: 0 },
+      ],
+      []
+    );
+    expect(rows.map((row) => (row.kind === "team" ? row.name : "others"))).toEqual([
+      "Fever",
+      "Hawks",
+      "Spurs",
+    ]);
+  });
+
+  it("flags each team's league and attaches its most collected player", () => {
+    const rows = buildTeamChartData(
+      [
+        { team: "Fever", count: 4, wnba: 4 },
+        { team: "Spurs", count: 3, wnba: 0 },
+        { team: "Mixed", count: 2, wnba: 1 },
+      ],
+      [{ team: "Fever", player: "Caitlin Clark", count: 3 }]
+    );
+    expect(rows[0]).toEqual({
+      kind: "team",
+      name: "Fever",
+      count: 4,
+      league: "wnba",
+      topPlayer: { name: "Caitlin Clark", count: 3 },
+    });
+    expect(rows[1]).toMatchObject({ league: "nba", topPlayer: null });
+    expect(rows[2]).toMatchObject({ league: "mixed" });
+  });
+
+  it("links a team to the collection team filter", () => {
+    const query = parseCollectionSearchParams(
+      new URL(teamCollectionHref("San Antonio Spurs"), "http://localhost").searchParams
+    );
+    expect(query.team).toBe("San Antonio Spurs");
   });
 });
