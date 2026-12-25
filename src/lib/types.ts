@@ -1,4 +1,4 @@
-import type { PrintRunTierRow } from "./dashboard-chart-data";
+import type { PrintRunTierRow, TeamChartRow } from "./dashboard-chart-data";
 
 export interface Card {
   id: string;
@@ -189,6 +189,8 @@ export interface DashboardChartData {
   playerData: ChartCountRow[];
   acquisitionData: ChartCountRow[];
   leagueData: LeagueCountRow[];
+  /** Top teams by card count, then an "Others" bucket. */
+  teamData: TeamChartRow[];
 }
 
 export type ShipmentPlatform = "ebay" | "vinted" | "comc" | "private" | "other";

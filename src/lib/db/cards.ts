@@ -12,7 +12,12 @@ import type {
 } from "../types";
 import { normalizeCardSerialFields } from "../card-serial";
 import { COLLECTION_SORT_SQL } from "../collection-query";
-import type { BrandSetCountRow, PrintRunCountRow } from "../dashboard-chart-data";
+import type {
+  BrandSetCountRow,
+  PrintRunCountRow,
+  TeamCountRow,
+  TeamTopPlayerRow,
+} from "../dashboard-chart-data";
 import type { SpendingGroupRow, SpendingMonthRow } from "../collection-spending";
 import {
   PLAYER_CARD_STATS_AGG_SQL,
@@ -243,6 +248,47 @@ export function readCardCountsByBrand(scope: CardScopeSql = NO_CARD_SCOPE): Char
 /** Card count per year, for the dashboard charts. */
 export function readCardCountsByYear(scope: CardScopeSql = NO_CARD_SCOPE): ChartCountRow[] {
   return readCardCountsByColumn("year", scope);
+}
+
+/** Card count per team (and how many are WNBA), for the dashboard team chart. */
+export function readCardCountsByTeam(scope: CardScopeSql = NO_CARD_SCOPE): TeamCountRow[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT team, COUNT(*) as count, COALESCE(SUM(wnba), 0) as wnba
+       FROM cards
+       ${scopedWhere(scope, "team IS NOT NULL AND team != ''")}
+       GROUP BY team`
+    )
+    .all(...scope.params) as { team: string; count: number; wnba: number }[];
+  return rows.map((row) => ({
+    team: String(row.team),
+    count: Number(row.count),
+    wnba: Number(row.wnba),
+  }));
+}
+
+/**
+ * Most collected player of each team (ties: alphabetical), for the team chart tooltip.
+ */
+export function readTopPlayerByTeam(scope: CardScopeSql = NO_CARD_SCOPE): TeamTopPlayerRow[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT team, player, count FROM (
+         SELECT team, player, COUNT(*) as count,
+           ROW_NUMBER() OVER (
+             PARTITION BY team ORDER BY COUNT(*) DESC, player COLLATE NOCASE ASC
+           ) as rank
+         FROM cards
+         ${scopedWhere(scope, "team IS NOT NULL AND team != ''", "player != ''")}
+         GROUP BY team, player
+       ) WHERE rank = 1`
+    )
+    .all(...scope.params) as { team: string; player: string; count: number }[];
+  return rows.map((row) => ({
+    team: String(row.team),
+    player: String(row.player),
+    count: Number(row.count),
+  }));
 }
 
 /** Card count per brand + set (raw values, no display label), for the dashboard charts. */

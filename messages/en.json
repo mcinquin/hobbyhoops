@@ -108,6 +108,7 @@
     "byBrand": "Cards by brand",
     "bySet": "Cards by set",
     "byYear": "Cards by year",
+    "byTeam": "Cards by team",
     "byLeague": "NBA vs WNBA distribution",
     "topPlayers": "Top 10 players",
     "acquisitionTimeline": "Collection additions by month",
@@ -212,6 +213,16 @@
       },
       "periodHint": "Incoming shipments are not filtered.",
       "reset": "Reset"
+    },
+    "teams": {
+      "others": "Others",
+      "othersHint": "{count} other teams",
+      "topPlayer": "Most collected player: {player} ({count})",
+      "league": {
+        "nba": "NBA",
+        "wnba": "WNBA",
+        "mixed": "NBA and WNBA"
+      }
     }
   },
   "collection": {
