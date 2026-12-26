@@ -1,3 +1,9 @@
+## [2.17.3](https://github.com/mcinquin/hobbyhoops/compare/v2.17.2...v2.17.3) (2026-12-26)
+
+### Dependencies
+
+* **deps:** bump @base-ui/react from 1.9.0 to 1.10.0 ([ffec0a2](https://github.com/mcinquin/hobbyhoops/commit/ffec0a281365919bc103239ed084edb19d22e98e))
+
 ## [2.17.2](https://github.com/mcinquin/hobbyhoops/compare/v2.17.1...v2.17.2) (2026-12-25)
 
 ### Dependencies
